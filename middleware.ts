@@ -35,7 +35,8 @@ export async function middleware(request: NextRequest) {
   const isPublicRoute =
     path.startsWith("/login") ||
     path.startsWith("/auth") ||
-    path.startsWith("/invite");
+    path.startsWith("/invite") ||
+    path.startsWith("/api/line");
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone();

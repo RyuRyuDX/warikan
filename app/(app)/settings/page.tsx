@@ -17,7 +17,7 @@ export default async function SettingsPage() {
     .single();
   if (!member) return null;
 
-  const [{ data: couple }, { data: members }, { data: categories }] =
+  const [{ data: couple }, { data: members }, { data: categories }, { data: lineAccount }] =
     await Promise.all([
       supabase
         .from("couples")
@@ -34,6 +34,11 @@ export default async function SettingsPage() {
         .eq("couple_id", member.couple_id)
         .eq("archived", false)
         .order("sort_order"),
+      supabase
+        .from("line_accounts")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle(),
     ]);
 
   return (
@@ -42,6 +47,7 @@ export default async function SettingsPage() {
       couple={couple!}
       members={members ?? []}
       categories={categories ?? []}
+      lineLinked={!!lineAccount}
     />
   );
 }

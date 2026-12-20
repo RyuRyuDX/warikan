@@ -4,9 +4,20 @@
 -- run_tests.sh からのみ使われる。
 -- ============================================================================
 
-create extension if not exists pgcrypto;
+-- gen_random_uuid() は PostgreSQL 13 以降の本体機能なので pgcrypto は不要
 
 create schema if not exists auth;
+
+-- Supabase の API ロール（ロールはクラスタ共通なので、無いときだけ作る）
+do $$
+declare r text;
+begin
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if not exists (select 1 from pg_roles where rolname = r) then
+      execute format('create role %I nologin', r);
+    end if;
+  end loop;
+end $$;
 
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),

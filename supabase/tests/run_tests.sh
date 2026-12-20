@@ -36,13 +36,16 @@ create database $PGTESTDB;
 SQL
 
 echo "==> apply auth stub"
-run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 -f "$DIR/auth_stub.sql"
+# SQL は標準入力で渡す（postgres ユーザーがリポジトリを読めない環境でも動くように）
+run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 < "$DIR/auth_stub.sql"
 
 echo "==> apply migrations"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   echo "    - $(basename "$f")"
-  run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 -f "$f"
+  run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 < "$f"
 done
 
 echo "==> run RPC tests"
-run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 -f "$DIR/create_couple.test.sql"
+for t in create_couple line; do
+  run_psql -d "$PGTESTDB" -v ON_ERROR_STOP=1 < "$DIR/$t.test.sql"
+done
