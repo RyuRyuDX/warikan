@@ -13,11 +13,13 @@ export default function SettingsClient({
   couple,
   members,
   categories: initialCategories,
+  lineLinked: initialLineLinked,
 }: {
   currentUserId: string;
   couple: { id: string; default_ratio: number; invite_token: string };
   members: Member[];
   categories: Category[];
+  lineLinked: boolean;
 }) {
   const router = useRouter();
   const [ratio, setRatio] = useState(couple.default_ratio);
@@ -36,6 +38,10 @@ export default function SettingsClient({
     { type: "ok" | "err"; text: string } | null
   >(null);
   const [theme, setTheme] = useState<Theme>("system");
+  const [lineLinked, setLineLinked] = useState(initialLineLinked);
+  const [lineCode, setLineCode] = useState<string | null>(null);
+  const [lineError, setLineError] = useState<string | null>(null);
+  const lineBotId = process.env.NEXT_PUBLIC_LINE_BOT_ID;
 
   useEffect(() => {
     setTheme(getStoredTheme());
@@ -129,6 +135,37 @@ export default function SettingsClient({
     }
     setCategories(categories.filter((c) => c.id !== id));
     setConfirmDeleteCatId(null);
+  }
+
+  async function issueLineCode() {
+    setLineError(null);
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("issue_line_link_code");
+    if (error) {
+      setLineError(error.message);
+      return;
+    }
+    setLineCode(data);
+  }
+
+  async function copyLineCode() {
+    await navigator.clipboard.writeText(`連携 ${lineCode}`);
+    alert("コピーしました");
+  }
+
+  async function unlinkLine() {
+    setLineError(null);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("line_accounts")
+      .delete()
+      .eq("user_id", currentUserId);
+    if (error) {
+      setLineError(error.message);
+      return;
+    }
+    setLineLinked(false);
+    setLineCode(null);
   }
 
   async function logout() {
@@ -347,6 +384,74 @@ export default function SettingsClient({
         {catError && (
           <p className="text-xs text-red-600 dark:text-red-400 mt-2 px-1">{catError}</p>
         )}
+      </Section>
+
+      {/* LINE連携 */}
+      <Section title="LINE連携">
+        <div className="bg-gray-100 dark:bg-zinc-800 rounded-2xl p-4 space-y-3">
+          {lineLinked ? (
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">LINEと連携済み</span>
+              <button
+                onClick={unlinkLine}
+                className="text-xs text-red-500 dark:text-red-400 px-2"
+              >
+                解除
+              </button>
+            </div>
+          ) : lineCode ? (
+            <>
+              <p className="text-xs text-gray-600 dark:text-zinc-300">
+                warikan の LINE を友だち追加して、10 分以内に次のメッセージを送ってください。
+              </p>
+              <div className="text-sm font-mono font-bold text-center bg-white dark:bg-zinc-900 rounded-lg p-2">
+                連携 {lineCode}
+              </div>
+              <div className="flex gap-2">
+                {lineBotId && (
+                  <a
+                    href={`https://line.me/R/ti/p/${encodeURIComponent(lineBotId)}`}
+                    className="flex-1 py-2 border border-primary text-primary text-xs font-bold rounded-lg text-center active:opacity-80"
+                  >
+                    友だち追加
+                  </a>
+                )}
+                {lineBotId && (
+                  <a
+                    href={`https://line.me/R/oaMessage/${encodeURIComponent(lineBotId)}/?${encodeURIComponent(`連携 ${lineCode}`)}`}
+                    className="flex-1 py-2 bg-primary text-white text-xs font-bold rounded-lg text-center active:opacity-80"
+                  >
+                    LINEで送る
+                  </a>
+                )}
+                <button
+                  onClick={copyLineCode}
+                  className="flex-1 py-2 border border-primary text-primary text-xs font-bold rounded-lg active:opacity-80"
+                >
+                  コピー
+                </button>
+              </div>
+              <p className="text-[10px] text-gray-400 dark:text-zinc-500 italic">
+                ※ 送ったあと、この画面を開き直すと「連携済み」になります
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-gray-600 dark:text-zinc-300">
+                LINE に「1200 ランチ」のように送るだけで、支出を追加できます。
+              </p>
+              <button
+                onClick={issueLineCode}
+                className="w-full py-2 bg-primary text-white text-xs font-bold rounded-lg active:opacity-80"
+              >
+                連携コードを発行
+              </button>
+            </>
+          )}
+          {lineError && (
+            <p className="text-xs text-red-600 dark:text-red-400">{lineError}</p>
+          )}
+        </div>
       </Section>
 
       {/* 表示モード */}
